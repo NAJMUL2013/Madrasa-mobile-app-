@@ -1,10 +1,45 @@
-var CACHE="ibrahim-dx-v27";
-var FILES=["./app.html","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
-self.addEventListener("install",function(e){ e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(FILES);}).then(function(){return self.skipWaiting();})); });
-self.addEventListener("activate",function(e){ e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==CACHE;}).map(function(k){return caches.delete(k);}));}).then(function(){return self.clients.claim();})); });
-self.addEventListener("fetch",function(e){
-  if(e.request.method!=="GET") return;
-  var u=new URL(e.request.url);
-  if(u.origin!==location.origin) return;
-  e.respondWith(fetch(e.request).then(function(r){ var cp=r.clone(); caches.open(CACHE).then(function(c){c.put(e.request,cp);}); return r; }).catch(function(){ return caches.match(e.request).then(function(m){ return m || caches.match("./app.html"); }); }));
+const CACHE_NAME = "madrasa-app-cache-v61";
+const URLS_TO_CACHE = [
+  "./index.html",
+  "./manifest.json",
+  "./app-icon-192.png",
+  "./app-icon-512.png",
+  "./app-icon-maskable-192.png",
+  "./app-icon-maskable-512.png"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(URLS_TO_CACHE.map((u) =>
+        fetch(new Request(u, { cache: "reload" })).then((r) => cache.put(u, r)).catch(() => {})
+      ))
+    )
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+// নেটওয়ার্ক-ফার্স্ট: অনলাইনে থাকলে সবসময় নতুন ভার্সন, অফলাইনে ক্যাশ থেকে চলবে
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  if (new URL(req.url).origin !== self.location.origin) return;
+  event.respondWith(
+    fetch(req)
+      .then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        return response;
+      })
+      .catch(() => caches.match(req).then((c) => c || caches.match("./index.html")))
+  );
 });
